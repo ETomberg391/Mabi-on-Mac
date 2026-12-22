@@ -1,9 +1,9 @@
-# Mabinogi on Apple Silicon — `mabi-on-arm-macs` plan
+# Mabinogi on Apple Silicon — `Mabi-on-Mac` plan
 
 Status: planning document, 2026-12-22. No Apple Silicon hardware has been tested yet.
 
 This is intentionally separate from `mabi-on-arm` (ARM64 Linux/Android). It covers a new repository,
-`mabi-on-arm-macs`, and the last hardware class in the project: Apple Silicon Macs (M1–M4).
+`Mabi-on-Mac`, and the last hardware class in the project: Apple Silicon Macs (M1–M4).
 
 ## 0. End goal and constraints
 
@@ -261,7 +261,7 @@ Mac.
 - Apply the launcher `app.asar` patches (ART native FFI, registry shim, tooltip/fonts), DirectX/VC++
   prerequisites, and if needed the launcher runtime fixes.
 - Log in; download ~16 GB client; confirm `artcore.dll`/ART RPC and no `Failed to Init NXALauncher`.
-- Deliverable: `mabi-on-arm-macs` prefix installer + launcher patch script; login/game-install log.
+- Deliverable: `Mabi-on-Mac` prefix installer + launcher patch script; login/game-install log.
 
 ### P3 — Client, BlackCipher/NGS, D3D9
 
@@ -278,12 +278,12 @@ Mac.
 - **Gate:** if NGS rejects categorically regardless of compatibility fidelity, stop and document; do
   not turn the project into anti-cheat evasion.
 
-### P5 — Packaging and `mabi-on-arm-macs` repository
+### P5 — Packaging and `Mabi-on-Mac` repository
 
 Create the separate GitHub repo only after P1/P2 data exists:
 
 ```
-mabi-on-arm-macs/
+Mabi-on-Mac/
   README.md
   docs/macos-plan.md
   edge-device-needs.md (adapted as macos-device-needs.md)
