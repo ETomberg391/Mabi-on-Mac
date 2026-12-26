@@ -24,6 +24,17 @@ Existing progress:
   64-bit client both run natively under ARM64 Wine/FEX, render D3D9, and survive NGS long enough to be
   useful.
 
+**2026-12-25 update — Android parked, Mac active.** Android bring-up now waits for a
+Snapdragon/Adreno phone with ≥12 GB RAM (the Razer Edge 5G working combo is in
+`mabi-on-arm/docs/razer-edge-working-combo.md`). A Pixel 6 (Tensor G1 / Mali-G78, GrapheneOS,
+Android 17, kernel 6.1.182, 7.6 GiB, no root) ran the arm64-v2 APK to launcher login + Play, then the
+client died in the anti-cheat's private-ntdll map (`RPC_S_SERVER_UNAVAILABLE` → `FLT_DIVIDE_BY_ZERO`
+→ AV at `ntdll+0xfee20` → `c0000026` loop), identical with the Edge's whole `.wine` prefix
+transplanted and identical runner binaries/`Client.exe`; the one visible difference was the ntdll
+mapping layout (Edge `0x150000`/`0x5f00000` vs Pixel `0x6f55bc4c0000`/`0x10f0000`). This is a direct
+risk for a FEX-based ARM64 Mac: record the ntdll base addresses early in P1 and gate P3 on that path.
+The exact combo the Mac prefix must replicate is in `docs/porting-checklist.md`.
+
 **Non-goals / rules**
 
 - Do not modify, patch, disable, or reverse-engineer NGS/BlackCipher binaries.
@@ -302,6 +313,7 @@ binaries or account/prefix state. Sign/notarize the app only once the runtime is
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Native ARM64 Wine/FEX 32-bit path missing or blocked | launcher/installer cannot run | P1 gate before download; test CrossOver 26 32-bit/ARM64 path and ARM64 Linux VM fallback; do not assume Rosetta handles PE32 |
+| FEX host fails at the anti-cheat's private-ntdll map (observed on Pixel 6 / Tensor G1) | client dies right after Play even with a verified prefix + runner | record ntdll base addresses (main + private copy) in P1; keep a Snapdragon/Adreno reference device; compare against the Edge layout (`0x150000`/`0x5f00000`) |
 | macOS 27 versions/memory entitlements | FEX/Wine fails to map low memory / JIT | Use documented Hadron/Wine patches; verify macOS version and provisioning entitlements; keep macOS 26 comparison |
 | Rosetta 2 retirement | Rosetta/GPTK path is temporary | native ARM64 Wine + FEX primary; GPTK only baseline |
 | D3D9 performance via DXVK/MoltenVK | unplayable FPS or rendering glitches | benchmark DXVK 1.10.3/3.2.1, mtld3d/DXMT; tune resolution; compare GPTK/D3DMetal |
