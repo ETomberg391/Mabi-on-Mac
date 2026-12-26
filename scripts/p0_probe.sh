@@ -99,7 +99,7 @@ if [ -n "$wine_bin" ]; then
   if echo "$out64" | grep -q 'ARCH='; then say gate.cmd64 "PASS ($out64)"; else say gate.cmd64 "FAIL ($out64)"; rc=1; fi
 
   WINEPREFIX="$pfx" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" \
-    "$wine_bin" 'syswow64\cmd.exe' /c echo ARCH=%PROCESSOR_ARCHITECTURE% >"$pfx.out32" 2>&1
+    "$wine_bin" 'C:\windows\syswow64\cmd.exe' /c echo ARCH=%PROCESSOR_ARCHITECTURE% >"$pfx.out32" 2>&1
   out32=$(tr -d '\r' <"$pfx.out32" | tail -1)
   if echo "$out32" | grep -q 'ARCH='; then say gate.cmd32 "PASS ($out32)"; else say gate.cmd32 "FAIL ($out32)"; rc=1; fi
 
