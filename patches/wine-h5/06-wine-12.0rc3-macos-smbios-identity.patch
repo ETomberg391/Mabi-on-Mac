@@ -1,0 +1,168 @@
+diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
+index da29aba..ece28f9 100644
+--- a/dlls/ntdll/unix/system.c
++++ b/dlls/ntdll/unix/system.c
+@@ -2532,6 +2532,90 @@ static struct smbios_prologue *create_smbios_data(void)
+ 
+ #elif defined(__APPLE__)
+ 
++static BOOL reg_query_value( HKEY key, LPCWSTR name, DWORD type, void *data, DWORD count );
++
++/* The macOS half of the h5 SMBIOS identity patch. The firmware table answer IOKit gives names the
++ * real Mac; HKLM\Software\Wine\Identity\SMBIOS (the same key wineboot reads for
++ * HKLM\HARDWARE\DESCRIPTION\System\BIOS) is what a prefix says it is. A field the prefix does not
++ * name keeps the IOKit value. */
++static const char *get_identity_string( const WCHAR *value, char *str, size_t size )
++{
++    static const WCHAR smbios_keyW[] = u"\\Registry\\Machine\\Software\\Wine\\Identity\\SMBIOS";
++    UNICODE_STRING pathW;
++    OBJECT_ATTRIBUTES attr;
++    WCHAR buf[128];
++    HANDLE key;
++    size_t i;
++
++    str[0] = 0;
++    if (size < 2) return str;
++
++    RtlInitUnicodeString( &pathW, smbios_keyW );
++    InitializeObjectAttributes( &attr, &pathW, OBJ_CASE_INSENSITIVE, 0, NULL );
++    if (NtOpenKey( &key, KEY_READ, &attr )) return str;
++
++    if (reg_query_value( key, value, REG_SZ, buf, sizeof(buf) ))
++    {
++        for (i = 0; i < ARRAYSIZE(buf) - 1 && buf[i] && i + 1 < size; i++) str[i] = (char)buf[i];
++        str[i] = 0;
++    }
++    NtClose( key );
++    return str;
++}
++
++static const char *identity_or( const WCHAR *value, const char *fallback, char *str, size_t size )
++{
++    get_identity_string( value, str, size );
++    if (!str[0]) snprintf( str, size, "%s", fallback );
++    return str;
++}
++
++static int hex_digit( char c )
++{
++    if (c >= '0' && c <= '9') return c - '0';
++    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
++    return -1;
++}
++
++static BOOL read_hex( const char **p, unsigned int digits, unsigned int *out )
++{
++    unsigned int acc = 0;
++
++    while (digits--)
++    {
++        int v = hex_digit( *(*p) );
++        if (v < 0) return FALSE;
++        acc = acc * 16 + v;
++        (*p)++;
++    }
++    *out = acc;
++    return TRUE;
++}
++
++static BOOL parse_guid( const char *s, GUID *guid )
++{
++    unsigned int v;
++    int i;
++
++    if (!read_hex( &s, 8, &v )) return FALSE;
++    if (*s++ != '-') return FALSE;
++    guid->Data1 = v;
++    if (!read_hex( &s, 4, &v )) return FALSE;
++    if (*s++ != '-') return FALSE;
++    guid->Data2 = (USHORT)v;
++    if (!read_hex( &s, 4, &v )) return FALSE;
++    if (*s++ != '-') return FALSE;
++    guid->Data3 = (USHORT)v;
++    for (i = 0; i < 8; i++)
++    {
++        if (*s == '-') s++;
++        if (!read_hex( &s, 2, &v )) return FALSE;
++        guid->Data4[i] = (BYTE)v;
++    }
++    return TRUE;
++}
++
+ static struct smbios_prologue *get_smbios_from_iokit(void)
+ {
+     io_service_t service;
+@@ -2612,7 +2696,12 @@ static struct smbios_prologue *create_smbios_data(void)
+     CFDataRef cf_manufacturer, cf_model;
+     CFStringRef cf_serial_number, cf_uuid_string;
+     char manufacturer[128], model[128], serial_number[128];
++    char sys_version[128], sys_sku[64], sys_family[128];
++    char bios_vendor[128], bios_version[128], bios_date[64];
++    char chassis_vendor[128], chassis_version[64], chassis_serial[128];
++    char board_vendor[128], board_product[128], board_version[128], board_serial[128];
+     GUID system_uuid = {0};
++    BOOL uuid_set = FALSE;
+     BYTE chassis;
+     struct smbios_buffer buf = { 0 };
+     struct smbios_prologue *ret;
+@@ -2645,7 +2734,26 @@ static struct smbios_prologue *create_smbios_data(void)
+     cf_to_string(cf_model, model, sizeof(model));
+     cf_to_string(cf_serial_number, serial_number, sizeof(serial_number));
+ 
+-    if (cf_uuid_string)
++    /* A prefix can state its own firmware identity: HKLM\Software\Wine\Identity\SMBIOS is the same
++     * key wineboot reads for HKLM\HARDWARE\DESCRIPTION\System\BIOS. Fields the prefix leaves unset
++     * keep the IOKit value. Without this an Apple Silicon prefix answers as a Mac to every program
++     * that asks. */
++    {
++        char id[128];
++        get_identity_string( u"SystemManufacturer", id, sizeof(id) );
++        if (id[0]) snprintf( manufacturer, sizeof(manufacturer), "%s", id );
++        get_identity_string( u"SystemProductName", id, sizeof(id) );
++        if (id[0]) snprintf( model, sizeof(model), "%s", id );
++        get_identity_string( u"SystemSerial", id, sizeof(id) );
++        if (id[0]) snprintf( serial_number, sizeof(serial_number), "%s", id );
++    }
++    {
++        char id[64];
++        get_identity_string( u"UUID", id, sizeof(id) );
++        if (id[0] && parse_guid( id, &system_uuid )) uuid_set = TRUE;
++    }
++
++    if (!uuid_set && cf_uuid_string)
+     {
+         CFUUIDRef cf_uuid;
+         CFUUIDBytes bytes;
+@@ -2661,13 +2769,27 @@ static struct smbios_prologue *create_smbios_data(void)
+         CFRelease(cf_uuid);
+         CFRelease(cf_uuid_string);
+     }
++    else if (cf_uuid_string) CFRelease(cf_uuid_string);
+ 
+     IOObjectRelease(platform_expert);
+ 
+-    append_smbios_bios( &buf, manufacturer, "1.0", "01/01/2021" );
+-    append_smbios_system( &buf, manufacturer, model, "1.0", serial_number, "", model, &system_uuid );
+-    chassis = append_smbios_chassis( &buf, 0, manufacturer, "", serial_number, "" );
+-    append_smbios_board( &buf, chassis, manufacturer, model, model, serial_number, "" );
++    append_smbios_bios( &buf,
++                        identity_or( u"BIOSVendor", manufacturer, bios_vendor, sizeof(bios_vendor) ),
++                        identity_or( u"BIOSVersion", "1.0", bios_version, sizeof(bios_version) ),
++                        identity_or( u"BIOSReleaseDate", "01/01/2021", bios_date, sizeof(bios_date) ));
++    identity_or( u"SystemVersion", "1.0", sys_version, sizeof(sys_version) );
++    identity_or( u"SystemSKU", "", sys_sku, sizeof(sys_sku) );
++    identity_or( u"SystemFamily", model, sys_family, sizeof(sys_family) );
++    append_smbios_system( &buf, manufacturer, model, sys_version, serial_number, sys_sku, sys_family, &system_uuid );
++    identity_or( u"ChassisManufacturer", manufacturer, chassis_vendor, sizeof(chassis_vendor) );
++    identity_or( u"ChassisVersion", "", chassis_version, sizeof(chassis_version) );
++    identity_or( u"ChassisSerial", serial_number, chassis_serial, sizeof(chassis_serial) );
++    chassis = append_smbios_chassis( &buf, 0, chassis_vendor, chassis_version, chassis_serial, "" );
++    identity_or( u"BaseBoardManufacturer", manufacturer, board_vendor, sizeof(board_vendor) );
++    identity_or( u"BaseBoardProduct", model, board_product, sizeof(board_product) );
++    identity_or( u"BaseBoardVersion", model, board_version, sizeof(board_version) );
++    identity_or( u"BaseBoardSerial", serial_number, board_serial, sizeof(board_serial) );
++    append_smbios_board( &buf, chassis, board_vendor, board_product, board_version, board_serial, "" );
+     create_smbios_processors( &buf );
+     append_smbios_boot_info( &buf );
+     append_smbios_end( &buf );

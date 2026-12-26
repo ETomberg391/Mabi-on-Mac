@@ -158,6 +158,16 @@ From the Linux/ARM runner, port and re-verify:
   code signing/notarization for a distributable app. Keep the runner usable as an unsigned
   developer build during bring-up.
 
+**Runner build (2026-12-25).** `build/wine-arm64-macos.sh` builds native ARM64 macOS Wine 12.0-rc3
++ the Mach9 FEX-on-macOS patch series (iagodpassos/wine-macos-arm64 `v12.0-rc3`) + **the h5 patch
+set** (`patches/wine-h5/`: identity, SMBIOS, env, LFH, rc3 smbios-compat + a new macOS
+SMBIOS-identity patch) + FEX (athei/FEX @ `a51beb13…`). No unpatched upstream ARM64 macOS Wine build
+(iagodpassos, callumgare, Hadron) is a supported runner — they lack the h5 set. Verified on the
+host: Mach9 23/23 then h5 6/6 apply cleanly on a clean `wine-12.0-rc3` tree; patch 06 has not
+been compiled yet. See `docs/macos-experimental.md` for the experimental release plan and the
+signing gate (`com.apple.developer.cross-architecture-support` entitlement from a provisioning
+profile).
+
 Do not carry over Android-specific failures as Mac assumptions: e.g. the Android Turnip/Adreno
 DXVK 1.10.3 requirement is a GPU-driver issue, not automatically a Metal requirement. Test both DXVK
 1.10.3 and 3.2.1 on each Mac.

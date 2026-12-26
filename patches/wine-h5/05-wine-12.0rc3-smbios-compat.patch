@@ -1,0 +1,50 @@
+wine-12.0-rc3 compatibility for wine-12.0rc1-smbios.patch.
+Upstream 12.0-rc3 changed wineboot's get_smbios_string() to return WCHAR *; the rc1 patch's
+SystemBiosDate/SystemBiosVersion block still uses char * and MultiByteToWideChar. This 46-line
+delta converts that block to the wide-character API. Apply after the four h5 patches, on rc3 only.
+--- a/programs/wineboot/wineboot.c
++++ b/programs/wineboot/wineboot.c
+@@ -748,19 +748,15 @@
+         {
+             const struct smbios_bios *bios = (const struct smbios_bios *)bios_hdr;
+             UINT off = (const char *)bios - buf + bios->hdr.length;
+-            char *date = get_smbios_string( bios->date, buf, off, len );
+-            char *version = get_smbios_string( bios->version, buf, off, len );
+-            char *vendor = get_smbios_string( bios->vendor, buf, off, len );
+-            char ansi[MAX_PATH + 32];
+-            WCHAR wide[MAX_PATH];
++            WCHAR *date = get_smbios_string( bios->date, buf, off, len );
++            WCHAR *version = get_smbios_string( bios->version, buf, off, len );
++            WCHAR *vendor = get_smbios_string( bios->vendor, buf, off, len );
++            WCHAR ansi[MAX_PATH + 32];
+             WCHAR multisz[4 * (MAX_PATH + 32)];
+             WCHAR *p = multisz;
+ 
+             if (date && date[0])
+-            {
+-                MultiByteToWideChar( CP_UTF8, 0, date, -1, wide, ARRAY_SIZE(wide) );
+-                set_reg_value( system_key, L"SystemBiosDate", wide );
+-            }
++                set_reg_value( system_key, L"SystemBiosDate", date );
+             else set_reg_value( system_key, L"SystemBiosDate", L"01/01/70" );
+ 
+             multisz[0] = 0;
+@@ -768,14 +764,14 @@
+             {
+                 UINT i, bytes = 0;
+                 for (i = 0; i < 4 && version[i]; i++) bytes = (bytes << 8) | (unsigned char)version[i];
+-                snprintf( ansi, sizeof(ansi), "%s - %08X", vendor ? vendor : "", bytes );
+-                MultiByteToWideChar( CP_UTF8, 0, ansi, -1, p, MAX_PATH + 32 );
++                swprintf( ansi, ARRAY_SIZE(ansi), L"%s - %08X", vendor ? vendor : L"", bytes );
++                lstrcpyW( p, ansi );
+                 p += wcslen(p) + 1;
+-                MultiByteToWideChar( CP_UTF8, 0, version, -1, p, MAX_PATH + 32 );
++                lstrcpyW( p, version );
+                 p += wcslen(p) + 1;
+                 if (vendor && vendor[0])
+                 {
+-                    MultiByteToWideChar( CP_UTF8, 0, vendor, -1, p, MAX_PATH + 32 );
++                    lstrcpyW( p, vendor );
+                     p += wcslen(p) + 1;
+                 }
+                 *p++ = 0;

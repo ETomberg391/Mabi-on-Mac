@@ -10,6 +10,13 @@ This is a separate project from [Mabi-on-arm](https://github.com/ETomberg391/Mab
 - **Planning document:** [`mabi-on-arm-Macs_plan.md`](mabi-on-arm-Macs_plan.md) covers the architecture, hardware target, gates, risks, and repository layout.
 - No binaries, downloaders, releases, or a working runtime are published yet.
 - **2026-12-25 — Android line parked; Mac is the active track.** The Android APK (`Mabi-on-arm`) reached in-game on a Razer Edge 5G with the verified working combo but is parked until a Snapdragon/Adreno phone with ≥12 GB RAM is available: a Pixel 6 (Tensor G1 / Mali-G78, FEX-based Hangover Wine) still dies inside the anti-cheat's private-ntdll map with the Edge's whole prefix transplanted. See [`docs/porting-checklist.md`](docs/porting-checklist.md) for the exact combo the Mac prefix must replicate (and where macOS is expected to differ) and [`scripts/p0_probe.sh`](scripts/p0_probe.sh) for the inventory probe to run first on a Mac.
+- **Experimental cobble (`mac-experimental-1`, prerelease) — no binaries, untested on hardware.**
+  [`docs/macos-experimental.md`](docs/macos-experimental.md) is the plan and contents: the runner
+  build ([`build/wine-arm64-macos.sh`](build/wine-arm64-macos.sh): Wine 12.0-rc3 + Mach9 FEX patches
+  + **the h5 NGS/BlackCipher patch set** [`patches/wine-h5/`](patches/wine-h5/)), the prefix builder
+  ([`scripts/mabi-prefix-build.sh`](scripts/mabi-prefix-build.sh)), and the probes. **The runner must
+  be built with the h5 patches** — unpatched upstream ARM64 macOS Wine+FEX builds (iagodpassos,
+  callumgare, Hadron) are reference/base only, not a supported runner.
 
 ## Planned direction
 
@@ -33,3 +40,7 @@ The goal is compatibility with NGS/BlackCipher for ordinary play on Apple Silico
 - [`mabi-on-arm-Macs_plan.md`](mabi-on-arm-Macs_plan.md) — this repository's implementation plan.
 - [`docs/porting-checklist.md`](docs/porting-checklist.md) — the verified working combo to replicate (DLLs, `DllOverrides`, registry env, launcher patches), macOS deltas, and the FEX/private-ntdll caveat.
 - [`scripts/p0_probe.sh`](scripts/p0_probe.sh) — P0 inventory probe for the Mac (OS, hardware, Metal, Rosetta, Wine/FEX, optional P1 32/64-bit Wine gate).
+- [`docs/macos-experimental.md`](docs/macos-experimental.md) — experimental release plan: runner build, h5 patch requirement, prefix builder, signing gate (cross-architecture entitlement), order of work, known unknowns.
+- [`build/wine-arm64-macos.sh`](build/wine-arm64-macos.sh) — ARM64 macOS runner build (Wine 12.0-rc3 + Mach9 FEX patches + h5 patches + FEX 0.8.1 commit).
+- [`patches/wine-h5/`](patches/wine-h5/) — the h5 compatibility patches (+ the new macOS SMBIOS-identity patch) and their provenance.
+- [`scripts/mabi-prefix-build.sh`](scripts/mabi-prefix-build.sh) — macOS prefix builder for the verified working combo.
